@@ -1,17 +1,16 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/requireAuth.js';
 import {
   startGoogleLogin,
   handleGoogleCallback,
-  getCurrentUser,
-  logout,
+  exchangeCode,
+  getSession,
 } from '../controllers/authController.js';
 
 const router = Router();
 
 router.get('/google', startGoogleLogin);
 router.get('/google/callback', handleGoogleCallback);
-router.get('/me', requireAuth, getCurrentUser);
-router.post('/logout', logout);
+router.post('/exchange', exchangeCode);
+router.get('/me', getSession);
 
 export default router;

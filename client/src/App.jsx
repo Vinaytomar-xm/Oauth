@@ -1,25 +1,64 @@
 import { useEffect, useState } from 'react';
 
 export default function App() {
+  const [token, setToken] = useState(() => sessionStorage.getItem('token'));
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const loginFailed = new URLSearchParams(window.location.search).get('error');
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(() => {
+    const hasCode = new URLSearchParams(window.location.search).has('code');
+    return hasCode || !!sessionStorage.getItem('token');
+  });
 
+  // Step 1: Google se wapas aane par URL mein code hota hai. Use JWT ke liye exchange karte hain.
   useEffect(() => {
-    fetch('/auth/me', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setUser(data?.user ?? null))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error')) setError('Login failed. Please try again.');
 
-  async function logout() {
-    await fetch('/auth/logout', {
+    const code = params.get('code');
+    if (!code) return;
+    window.history.replaceState({}, '', '/');
+
+    fetch('/auth/exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-      credentials: 'include',
-    });
+      body: JSON.stringify({ code }),
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('exchange failed'))))
+      .then((data) => {
+        sessionStorage.setItem('token', data.token);
+        setToken(data.token);
+      })
+      .catch(() => {
+        setError('Login failed. Please try again.');
+        setLoading(false);
+      });
+  }, []);
+
+  // Step 2: Token ho to user load karte hain.
+  useEffect(() => {
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+
+    fetch('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.user) {
+          setUser(data.user);
+        } else {
+          sessionStorage.removeItem('token');
+          setToken(null);
+        }
+      })
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  function logout() {
+    sessionStorage.removeItem('token');
+    setToken(null);
     setUser(null);
   }
 
@@ -47,7 +86,7 @@ export default function App() {
       ) : (
         <>
           <h2>Welcome</h2>
-          {loginFailed && <p className="error">Login failed. Please try again.</p>}
+          {error && <p className="error">{error}</p>}
           <a href="/auth/google" className="btn">
             Sign in with Google
           </a>
