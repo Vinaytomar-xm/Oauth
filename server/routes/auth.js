@@ -2,15 +2,15 @@ import { Router } from 'express';
 import {
   startGoogleLogin,
   handleGoogleCallback,
-  exchangeCode,
   getSession,
+  logout,
 } from '../controllers/authController.js';
 
 const router = Router();
 
 router.get('/google', startGoogleLogin);
 router.get('/google/callback', handleGoogleCallback);
-router.post('/exchange', exchangeCode);
 router.get('/me', getSession);
+router.post('/logout', logout);
 
 export default router;
